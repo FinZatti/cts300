@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CTS-300 – prova</title>
+<title>CTS-300</title>
 <style>
-  :root { --bg:#f4f5f3; --card:#fff; --ink:#17201b; --mute:#5d6a62; --line:#d9ded9; --acc:#0b6b4b; --on:#fff; --err:#a52a1c; }
+  :root { --bg:#f4f5f3; --card:#fff; --ink:#17201b; --mute:#5d6a62; --line:#d9ded9; --acc:#0b6b4b; --on:#fff; --err:#a52a1c; --s:#2468c4; --d:#c2570c; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#111613; --card:#1a211d; --ink:#edf2ee; --mute:#9aa89f; --line:#2e3832; --acc:#4fc795; --on:#0c1510; --err:#ff9a8a; }
+    :root { --bg:#111613; --card:#1a211d; --ink:#edf2ee; --mute:#9aa89f; --line:#2e3832; --acc:#4fc795; --on:#0c1510; --err:#ff9a8a; --s:#79aefa; --d:#f59a55; }
   }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,sans-serif; }
@@ -32,15 +32,59 @@
   summary { cursor:pointer; min-height:32px; }
   details p { color:var(--mute); }
   pre { font-size:12px; max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+  [hidden] { display:none !important; }
+  .ver { color:var(--mute); font-weight:400; font-size:14px; }
+  nav { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+  nav button { padding:8px 2px; font-size:15px; }
+  nav button[aria-selected=true], .seg input:checked + span { background:var(--acc); color:var(--on); border-color:var(--acc); }
+  .compact #force { font-size:56px; }
+  .compact dl { display:none; }
+  .stack { display:grid; gap:12px; }
+  h2 { font-size:17px; margin:0; }
+  .hint { color:var(--mute); font-size:14px; margin:0; }
+  .msg { font-weight:600; margin:0; min-height:1.4em; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; border:0; padding:0; margin:0; min-width:0; }
+  .seg legend { padding:0 0 4px; }
+  .seg input { position:absolute; opacity:0; }
+  .seg span { display:grid; place-items:center; min-height:44px; border:1px solid var(--line); border-radius:10px; font-weight:600; cursor:pointer; }
+  .seg input:focus-visible + span { outline:3px solid var(--acc); outline-offset:2px; }
+  .seg input:disabled + span { opacity:.45; }
+  label.f { display:grid; gap:4px; font-size:14px; color:var(--mute); }
+  .f input, textarea { font:inherit; font-size:16px; width:100%; min-height:44px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; align-items:end; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:right; padding:6px 0 6px 8px; border-top:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; padding-left:0; }
+  thead th { border:0; color:var(--mute); font-size:14px; font-weight:400; }
+  .sess { border-top:1px solid var(--line); padding:10px 0; }
+  .sess summary small { color:var(--mute); display:block; margin-left:18px; }
+  .key { display:flex; gap:16px; font-size:14px; }
+  .key i { display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:middle; }
+  #run { position:fixed; inset:0; z-index:9; color:#fff; background:#3a3f3c; display:flex; flex-direction:column; justify-content:space-between; gap:12px; text-align:center; overflow:auto; padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); font-variant-numeric:tabular-nums; }
+  #run[data-phase=prep] { background:#805300; } #run[data-phase=work] { background:#0b6b4b; }
+  #run[data-phase=rest], #run[data-phase=setrest] { background:#1f4e8c; }
+  #run[data-phase=paused], #run[data-phase=done] { background:#3a3f3c; }
+  #runPhase { font-size:34px; font-weight:700; } #runTime { font-size:min(38vw,170px); font-weight:700; line-height:1; }
+  #runForce { font-size:52px; font-weight:700; line-height:1.1; } #runBand { font-size:22px; min-height:1.4em; font-weight:600; }
+  #run button { background:#fff; color:#17201b; border:0; }
+  #run p { margin:0; } #runBtns { display:grid; gap:10px; }
+  #run table th, #run table td { border-color:#ffffff40; color:#fff; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Dinamometro CTS-300</h1>
+  <h1>Dinamometro CTS-300 <span class="ver">v0.2</span></h1>
   <p id="status" role="status">Accendi il dinamometro e premi Collega.</p>
   <button id="connect" class="main">Collega</button>
 
-  <section class="card force">
+  <nav role="tablist" aria-label="Sezioni">
+    <button role="tab" data-tab="live" aria-selected="true">Live</button>
+    <button role="tab" data-tab="max" aria-selected="false">Massimale</button>
+    <button role="tab" data-tab="timer" aria-selected="false">Timer</button>
+    <button role="tab" data-tab="hist" aria-selected="false">Storico</button>
+  </nav>
+
+  <section class="card force" id="forceCard">
     <div><span id="force">–</span> <span class="unit">kg</span></div>
     <dl>
       <div><dt>Picco</dt><dd id="peak">–</dd></div>
@@ -49,12 +93,13 @@
     </dl>
   </section>
 
-  <section class="card"><canvas id="chart" role="img" aria-label="Forza negli ultimi 10 secondi"></canvas></section>
-
-  <div class="row">
+  <div class="row" id="forceBtns">
     <button id="tare" disabled>Tara</button>
     <button id="reset" disabled>Azzera picco</button>
   </div>
+
+  <div id="tab-live" class="stack">
+  <section class="card"><canvas id="chart" role="img" aria-label="Forza negli ultimi 10 secondi"></canvas></section>
 
   <details class="card">
     <summary>Problemi di collegamento</summary>
@@ -64,7 +109,99 @@
     <button id="copy">Copia registro</button>
     <pre id="log"></pre>
   </details>
+  </div>
+
+  <div id="tab-max" class="stack" hidden>
+    <section class="card stack">
+      <h2>Forza massima</h2>
+      <fieldset class="seg"><legend class="hint">Mano</legend>
+        <label><input type="radio" name="mhand" value="S" checked><span>Sinistra</span></label>
+        <label><input type="radio" name="mhand" value="D"><span>Destra</span></label>
+      </fieldset>
+      <button id="maxGo" class="main">Avvia prova</button>
+      <p class="msg" id="maxMsg" role="status"></p>
+      <p class="hint">La prova parte da sola sopra i 3 kg e finisce un secondo dopo che molli.</p>
+    </section>
+    <section class="card stack">
+      <h2>Questa sessione</h2>
+      <table><thead><tr><th>Mano</th><th>Migliore</th><th>% del peso</th><th>Prove</th></tr></thead><tbody id="maxRows"></tbody></table>
+      <p id="maxDiff" class="hint"></p>
+      <label class="f">Peso corporeo (kg, facoltativo)<input id="bw" inputmode="decimal" autocomplete="off" placeholder="es. 72,5"></label>
+      <div class="row">
+        <button id="maxDrop">Scarta ultima</button>
+        <button id="maxNew">Nuova sessione</button>
+      </div>
+      <p class="hint">Ogni prova viene salvata subito nello storico.</p>
+    </section>
+  </div>
+
+  <div id="tab-timer" class="stack" hidden>
+    <section class="card stack">
+      <h2>Sospensioni</h2>
+      <fieldset class="seg"><legend class="hint">Mano</legend>
+        <label><input type="radio" name="thand" value="S" checked><span>Sinistra</span></label>
+        <label><input type="radio" name="thand" value="D"><span>Destra</span></label>
+        <label><input type="radio" name="thand" value="2"><span>Due mani</span></label>
+      </fieldset>
+      <div class="grid3">
+        <label class="f">Lavoro (s)<input id="tWork" inputmode="numeric"></label>
+        <label class="f">Pausa (s)<input id="tRest" inputmode="numeric"></label>
+        <label class="f">Ripetizioni<input id="tReps" inputmode="numeric"></label>
+        <label class="f">Serie<input id="tSets" inputmode="numeric"></label>
+        <label class="f">Recupero (s)<input id="tSetRest" inputmode="numeric"></label>
+      </div>
+      <h2>Fascia da mantenere</h2>
+      <div class="grid3">
+        <label class="f">Min (kg)<input id="tLo" inputmode="decimal" placeholder="–"></label>
+        <label class="f">Max (kg)<input id="tHi" inputmode="decimal" placeholder="–"></label>
+        <label class="f">% massimale<input id="tPct" inputmode="numeric"></label>
+      </div>
+      <button id="tCalc">Calcola dall'ultimo massimale</button>
+      <p class="hint">Facoltativa. Il calcolo usa la percentuale scelta, con un margine del 5% sopra e sotto.</p>
+      <p class="msg" id="tMsg" role="status"></p>
+      <button id="tGo" class="main">Avvia allenamento</button>
+    </section>
+  </div>
+
+  <div id="tab-hist" class="stack" hidden>
+    <section class="card stack" id="progCard">
+      <h2>Massimale nel tempo (kg)</h2>
+      <canvas id="prog" role="img" aria-label="Miglior massimale per sessione, sinistra e destra"></canvas>
+      <div class="key"><span><i style="background:var(--s)"></i>Sinistra</span><span><i style="background:var(--d)"></i>Destra</span></div>
+    </section>
+    <section class="card">
+      <h2>Sessioni</h2>
+      <div id="sessions"></div>
+    </section>
+    <section class="card stack">
+      <h2>Backup</h2>
+      <p class="hint">I dati restano solo in questo browser. Esportali ogni tanto: se cancelli i dati di Bluefy, si perdono.</p>
+      <div class="row"><button id="exp">Esporta CSV</button><button id="expCopy">Copia testo</button></div>
+      <details><summary>Importa un backup</summary>
+        <div class="stack">
+          <label class="f">File CSV<input id="impFile" type="file" accept=".csv,text/csv,text/plain"></label>
+          <label class="f">Oppure incolla qui il testo<textarea id="impText" rows="4"></textarea></label>
+          <button id="impGo">Importa testo</button>
+        </div>
+      </details>
+      <p class="msg" id="hMsg" role="status"></p>
+    </section>
+  </div>
 </main>
+
+<div id="run" role="dialog" aria-modal="true" aria-label="Allenamento in corso" hidden>
+  <div><p id="runPhase"></p><p id="runInfo"></p></div>
+  <div id="runTime"></div>
+  <div><p id="runForce"></p><p id="runBand"></p></div>
+  <div id="runSum"></div>
+  <div id="runBtns">
+    <p id="runMsg" role="status"></p>
+    <button id="runConnect">Ricollega</button>
+    <button id="runTare">Tara</button>
+    <button id="runPause">Pausa</button>
+    <button id="runStop">Termina e salva</button>
+  </div>
+</div>
 
 <script>
 // Protocollo ricavato da hangtime-grip-connect (BSD-2-Clause, © Stevie-Ray Hartog):
@@ -143,6 +280,7 @@ function handleFrame(f) {
   while (samples[0].t < now - WINDOW_MS) samples.shift();
   const kg = raw - offset;
   peak = peak === null ? kg : Math.max(peak, kg);
+  onSample(kg, now);
 }
 
 async function connect(all) {
@@ -173,7 +311,7 @@ async function connect(all) {
     await send(OP.START);
     if (!lastFrameAt) status('Collegato: aspetto i dati…');
     $('connect').textContent = 'Scollega';
-    $('tare').disabled = $('reset').disabled = false;
+    refresh();
     keepAwake();
     setTimeout(() => {
       if (connected && !lastFrameAt) status('Collegato, ma non arrivano letture. Copia il registro qui sotto.', true);
@@ -204,7 +342,8 @@ function onDisconnect() {
 function cleanup() {
   connected = false; tx = null;
   $('connect').textContent = 'Collega';
-  $('tare').disabled = $('reset').disabled = true;
+  onLinkLost();
+  refresh();
   $('force').textContent = $('rate').textContent = $('battery').textContent = '–';
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
@@ -213,17 +352,20 @@ async function keepAwake() {
   catch (e) { log('Schermo sempre acceso non disponibile.'); }
 }
 document.addEventListener('visibilitychange', () => {
-  if (connected && document.visibilityState === 'visible') keepAwake();
+  if (document.visibilityState === 'hidden') pauseRun("L'app è andata in secondo piano.");
+  else if (connected) keepAwake();
 });
 
 // Tara nell'app: media dell'ultimo mezzo secondo. Non modifica le impostazioni del dinamometro.
-$('tare').onclick = () => {
+function tare() {
   const recent = samples.filter(s => s.t > performance.now() - 500);
-  if (!recent.length) { status('Nessuna lettura recente: tara non eseguita.', true); return; }
+  if (!recent.length) { status('Nessuna lettura recente: tara non eseguita.', true); return false; }
   offset = recent.reduce((a, s) => a + s.raw, 0) / recent.length;
   peak = null;
   status('Tara eseguita.');
-};
+  return true;
+}
+$('tare').onclick = tare;
 $('reset').onclick = () => { peak = null; };
 $('connect').onclick = () => connected ? disconnect() : connect(false);
 $('connectAll').onclick = async () => { if (connected) await disconnect(); connect(true); };
@@ -241,6 +383,8 @@ function draw() {
     $('peak').textContent = peak === null ? '–' : fmt(peak);
     $('rate').textContent = samples.filter(s => s.t > now - 1000).length;
   }
+  drawRun();
+  if (!$('chart').clientWidth) { requestAnimationFrame(draw); return; }
   const c = $('chart'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
@@ -266,6 +410,427 @@ function draw() {
   g.stroke();
   requestAnimationFrame(draw);
 }
+
+// ---------- Archivio ----------
+const KEY = 'cts300.v1';   // chiave propria: l'indirizzo github.io è condiviso con altri eventuali progetti
+const HANDS = { S: 'Sinistra', D: 'Destra', 2: 'Due mani' };
+const THRESHOLD = 3, RELEASE_MS = 1000, PREP_S = 5;
+const round2 = v => Math.round(v * 100) / 100;
+const num = text => { const t = String(text).trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const show = v => v === null || v === undefined ? '–' : v.toFixed(1).replace('.', ',');
+const avgOf = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
+const db = load();
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const j = JSON.parse(raw);
+    if (j && Array.isArray(j.sessions)) return { sessions: j.sessions, settings: j.settings || {} };
+    if (raw) localStorage.setItem(KEY + '.danneggiato', raw);
+  } catch (e) {
+    try { if (raw) localStorage.setItem(KEY + '.danneggiato', raw); } catch (e2) {}
+  }
+  return { sessions: [], settings: {} };
+}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+  catch (e) { status('Salvataggio non riuscito: esporta subito i dati dallo Storico.', true); return false; }
+}
+function newSession(type, cfg) {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(),
+           type, bw: db.settings.bw ?? null, cfg, rows: [] };
+}
+function addRow(session, row) {
+  session.rows.push(row);
+  if (!db.sessions.includes(session)) db.sessions.push(session);
+  persist();
+}
+const best = (session, hand) => session.rows.reduce((m, r) => r.hand === hand && (m === null || r.peak > m) ? r.peak : m, null);
+
+// ---------- Schede e pulsanti ----------
+let tab = 'live';
+function openTab(name) {
+  tab = name;
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  for (const t of ['live', 'max', 'timer', 'hist']) $('tab-' + t).hidden = t !== name;
+  $('forceCard').hidden = $('forceBtns').hidden = name === 'hist';
+  $('forceCard').classList.toggle('compact', name !== 'live');
+  if (name === 'max') renderMax();
+  if (name === 'hist') renderHistory();
+}
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+
+function refresh() {
+  const pulling = attempt.state === 'pull';
+  $('tare').disabled = $('reset').disabled = !connected || pulling;
+  $('maxGo').disabled = !connected;
+  $('maxGo').textContent = attempt.state === 'idle' ? 'Avvia prova' : 'Annulla prova';
+  document.querySelectorAll('[name=mhand]').forEach(i => { i.disabled = attempt.state !== 'idle'; });
+  $('maxDrop').disabled = attempt.state !== 'idle' || !maxSession || !maxSession.rows.length;
+  $('maxNew').disabled = attempt.state !== 'idle' || !maxSession;
+  $('tGo').disabled = !connected || attempt.state !== 'idle';
+  if (attempt.state === 'idle' && !connected) $('maxMsg').textContent = 'Collega il dinamometro per iniziare.';
+  else if (attempt.state === 'idle' && $('maxMsg').textContent.startsWith('Collega')) $('maxMsg').textContent = '';
+}
+
+// Riceve ogni lettura già tarata.
+function onSample(kg, t) {
+  if (attempt.state === 'wait' && kg < THRESHOLD) {
+    attempt.state = 'armed'; $('maxMsg').textContent = 'Pronto: tira!'; beep(660, 0.12);
+  } else if (attempt.state === 'armed' && kg >= THRESHOLD) {
+    attempt.state = 'pull'; attempt.peak = kg; attempt.last = t; $('maxMsg').textContent = 'Tira…'; refresh();
+  } else if (attempt.state === 'pull') {
+    attempt.peak = Math.max(attempt.peak, kg);
+    if (kg >= THRESHOLD) attempt.last = t;
+    else if (t - attempt.last > RELEASE_MS) endAttempt('');
+  }
+  if (run && !run.paused && run.phase === 'work') run.acc.push(kg);
+}
+function onLinkLost() {
+  if (attempt.state === 'pull') endAttempt(' Collegamento perso: controlla se la prova è valida.');
+  attempt.state = 'idle';
+  if (run && run.phase !== 'done') { run.needTare = true; pauseRun('Collegamento perso.'); }
+}
+
+// ---------- Massimale ----------
+let maxSession = null;
+const attempt = { state: 'idle', peak: 0, last: 0 };
+const picked = name => document.querySelector(`[name=${name}]:checked`).value;
+
+$('maxGo').onclick = () => {
+  unlockAudio();
+  if (attempt.state !== 'idle') { attempt.state = 'idle'; $('maxMsg').textContent = 'Prova annullata.'; }
+  else { attempt.state = 'wait'; $('maxMsg').textContent = 'Scarica il dinamometro. Se segna più di 3 kg a vuoto, fai la tara.'; }
+  refresh();
+};
+function endAttempt(note) {
+  const hand = picked('mhand');
+  if (!maxSession) maxSession = newSession('max', null);
+  addRow(maxSession, { hand, set: 1, rep: maxSession.rows.filter(r => r.hand === hand).length + 1, peak: round2(attempt.peak), avg: null, band: null });
+  attempt.state = 'idle';
+  beep(440, 0.3);
+  $('maxMsg').textContent = `${HANDS[hand]}: ${show(attempt.peak)} kg.${note}`;
+  renderMax();
+}
+function renderMax() {
+  const rows = $('maxRows'); rows.textContent = '';
+  const bw = db.settings.bw, b = {};
+  for (const h of ['S', 'D']) {
+    b[h] = maxSession ? best(maxSession, h) : null;
+    const list = maxSession ? maxSession.rows.filter(r => r.hand === h).map(r => show(r.peak)).join(' · ') : '';
+    addCells(rows, [HANDS[h], show(b[h]), b[h] !== null && bw ? Math.round(b[h] / bw * 100) + '%' : '–', list || '–']);
+  }
+  $('maxDiff').textContent = b.S !== null && b.D !== null ? diffText(b.S, b.D) : 'Prova entrambe le mani per vedere la differenza.';
+  refresh();
+}
+function diffText(s, d) {
+  const hi = Math.max(s, d), lo = Math.min(s, d), pct = Math.round((hi - lo) / hi * 1000) / 10;
+  return pct === 0 ? 'Nessuna differenza tra le mani.'
+    : `${s > d ? 'Sinistra' : 'Destra'} più forte. Differenza ${show(pct)}%, cioè (forte − debole) / forte.`;
+}
+function addCells(body, cells, tag = 'td') {
+  const tr = document.createElement('tr');
+  for (const c of cells) { const td = document.createElement(tag); td.textContent = c; tr.append(td); }
+  body.append(tr);
+}
+$('maxDrop').onclick = () => {
+  const r = maxSession.rows.pop();
+  if (!maxSession.rows.length) { db.sessions = db.sessions.filter(s => s !== maxSession); maxSession = null; }
+  persist();
+  $('maxMsg').textContent = `Scartata: ${HANDS[r.hand]} ${show(r.peak)} kg.`;
+  renderMax();
+};
+$('maxNew').onclick = () => { maxSession = null; $('maxMsg').textContent = 'Nuova sessione.'; renderMax(); };
+$('bw').value = db.settings.bw ? String(db.settings.bw).replace('.', ',') : '';
+$('bw').onchange = () => {
+  const v = num($('bw').value);
+  if ($('bw').value.trim() && (v === null || v < 20 || v > 300)) { $('maxMsg').textContent = 'Peso non valido: scrivi un numero tra 20 e 300.'; return; }
+  db.settings.bw = v;
+  if (maxSession) maxSession.bw = v;
+  persist(); renderMax();
+};
+
+// ---------- Suoni ----------
+let audio = null;
+function unlockAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch (e) { log('Audio non disponibile.'); }
+}
+function beep(freq, sec) {
+  if (!audio || audio.state !== 'running') return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + sec);
+  o.start(t); o.stop(t + sec);
+}
+
+// ---------- Timer ----------
+let run = null;
+const FIELDS = { tWork: ['work', 7, 1, 600], tRest: ['rest', 3, 0, 3600], tReps: ['reps', 6, 1, 100], tSets: ['sets', 3, 1, 50], tSetRest: ['setRest', 120, 0, 3600] };
+const saved = db.settings.timer || {};
+for (const [id, [k, def]] of Object.entries(FIELDS)) $(id).value = saved[k] ?? def;
+$('tLo').value = saved.lo != null ? String(saved.lo).replace('.', ',') : '';
+$('tHi').value = saved.hi != null ? String(saved.hi).replace('.', ',') : '';
+$('tPct').value = saved.pct ?? 80;
+
+function readConfig() {
+  const cfg = {};
+  for (const [id, [k, , min, max]] of Object.entries(FIELDS)) {
+    const v = num($(id).value);
+    if (v === null || !Number.isInteger(v) || v < min || v > max) throw Error(`${$(id).parentElement.firstChild.textContent}: serve un numero intero tra ${min} e ${max}.`);
+    cfg[k] = v;
+  }
+  for (const [id, k] of [['tLo', 'lo'], ['tHi', 'hi']]) {
+    cfg[k] = num($(id).value);
+    if ($(id).value.trim() && (cfg[k] === null || cfg[k] < 0)) throw Error('Fascia: scrivi i kg come numero, per esempio 25,5.');
+    if (cfg[k] !== null) cfg[k] = round2(cfg[k]);
+  }
+  if (cfg.lo !== null && cfg.hi !== null && cfg.lo >= cfg.hi) throw Error('Fascia: il minimo deve essere più basso del massimo.');
+  return cfg;
+}
+$('tCalc').onclick = () => {
+  const hand = picked('thand'), pct = num($('tPct').value);
+  if (hand === '2') { $('tMsg').textContent = 'Il massimale si misura per mano: scegli Sinistra o Destra, oppure scrivi i kg.'; return; }
+  if (pct === null || pct < 5 || pct > 120) { $('tMsg').textContent = 'Percentuale: scrivi un numero tra 5 e 120.'; return; }
+  const last = db.sessions.filter(s => s.type === 'max' && best(s, hand) !== null).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!last) { $('tMsg').textContent = `Nessun massimale salvato per la mano ${HANDS[hand].toLowerCase()}.`; return; }
+  const m = best(last, hand), target = m * pct / 100;
+  $('tLo').value = show(target * 0.95); $('tHi').value = show(target * 1.05);
+  $('tMsg').textContent = `Obiettivo ${show(target)} kg: ${pct}% di ${show(m)} kg.`;
+};
+$('tGo').onclick = () => {
+  let cfg;
+  try { cfg = readConfig(); } catch (e) { $('tMsg').textContent = e.message; return; }
+  $('tMsg').textContent = '';
+  db.settings.timer = { ...cfg, pct: num($('tPct').value) ?? 80 }; persist();
+  unlockAudio();
+  run = { cfg, hand: picked('thand'), session: newSession('timer', cfg), set: 1, rep: 1, phase: '', end: performance.now(), paused: false, needTare: false, acc: [], sec: 0 };
+  $('run').hidden = false; $('runSum').textContent = ''; $('runMsg').textContent = '';
+  enter('prep', PREP_S);
+};
+function enter(phase, seconds) {
+  run.phase = phase; run.end += seconds * 1000; run.sec = 0;
+  if (phase === 'work') { run.acc = []; beep(990, 0.5); }
+  renderRun();
+}
+function tick() {
+  if (!run || run.paused || run.phase === 'done') return;
+  const now = performance.now();
+  if (now - lastFrameAt > 2000) { pauseRun('Il dinamometro non invia dati.'); return; }
+  const left = run.end - now, sec = Math.ceil(left / 1000);
+  if (left <= 0) { advance(); return; }
+  if (sec !== run.sec) { run.sec = sec; if (sec <= 3 && run.phase !== 'work') beep(660, 0.12); }
+}
+setInterval(tick, 50);
+function advance() {
+  const c = run.cfg;
+  if (run.phase === 'prep' || run.phase === 'rest' || run.phase === 'setrest') {
+    if (run.phase === 'rest') run.rep++;
+    if (run.phase === 'setrest') { run.set++; run.rep = 1; }
+    enter('work', c.work);
+    return;
+  }
+  const a = run.acc, inBand = a.filter(v => (c.lo === null || v >= c.lo) && (c.hi === null || v <= c.hi)).length;
+  addRow(run.session, { hand: run.hand, set: run.set, rep: run.rep, peak: a.length ? round2(Math.max(...a)) : 0, avg: a.length ? round2(avgOf(a)) : 0,
+    band: c.lo === null && c.hi === null ? null : a.length ? Math.round(inBand / a.length * 100) : 0 });
+  beep(440, 0.4);
+  if (run.rep < c.reps) enter('rest', c.rest);
+  else if (run.set < c.sets) enter('setrest', c.setRest);
+  else finishRun('Allenamento completato');
+}
+function pauseRun(reason) {
+  if (!run || run.phase === 'done') return;
+  if (!run.paused) { run.paused = true; run.left = Math.max(0, run.end - performance.now()); }
+  $('runMsg').textContent = reason + (run.phase === 'work' ? ' La ripetizione in corso ricomincia da capo.' : '');
+  renderRun();
+}
+function resumeRun() {
+  if (!connected || performance.now() - lastFrameAt > 1500) { $('runMsg').textContent = 'Il dinamometro non è collegato o non invia dati.'; return; }
+  if (run.needTare) { $('runMsg').textContent = 'Prima di riprendere, fai la tara a vuoto.'; return; }
+  unlockAudio();
+  run.paused = false; run.end = performance.now(); $('runMsg').textContent = '';
+  if (run.phase === 'work') enter('prep', PREP_S);
+  else { run.end += run.left; run.sec = 0; renderRun(); }
+}
+function finishRun(title) {
+  run.phase = 'done'; run.paused = false; run.title = title;
+  $('runMsg').textContent = run.session.rows.length ? 'Salvato nello storico.' : 'Nessuna ripetizione completata: niente da salvare.';
+  const box = $('runSum'); box.textContent = '';
+  if (run.session.rows.length) box.append(timerTable(run.session));
+  renderRun();
+}
+function timerTable(s) {
+  const t = document.createElement('table'), head = document.createElement('thead'), body = document.createElement('tbody');
+  addCells(head, ['Serie', 'Rip.', 'Media', 'Picco', 'In fascia'], 'th');
+  for (const r of s.rows) addCells(body, [r.set, r.rep, show(r.avg), show(r.peak), r.band === null ? '–' : r.band + '%']);
+  t.append(head, body); return t;
+}
+$('runPause').onclick = () => {
+  if (run.phase === 'done') { run = null; $('run').hidden = true; refresh(); }
+  else if (run.paused) resumeRun();
+  else pauseRun('In pausa.');
+};
+$('runStop').onclick = () => finishRun('Allenamento interrotto');
+$('runTare').onclick = () => { if (tare()) { run.needTare = false; $('runMsg').textContent = 'Tara eseguita.'; } else $('runMsg').textContent = 'Tara non eseguita: nessuna lettura recente.'; };
+$('runConnect').onclick = async () => {
+  $('runMsg').textContent = 'Collegamento…';
+  await connect(false);
+  $('runMsg').textContent = connected ? 'Collegato. Fai la tara a vuoto, poi riprendi.' : 'Collegamento non riuscito: riprova.';
+  renderRun();
+};
+function renderRun() {
+  if (!run) return;
+  const c = run.cfg, done = run.phase === 'done';
+  $('run').dataset.phase = run.paused ? 'paused' : run.phase;
+  $('runPhase').textContent = done ? run.title : run.paused ? 'In pausa' : { prep: 'Preparati', work: 'Tira!', rest: 'Pausa', setrest: 'Recupero' }[run.phase];
+  const next = run.phase === 'rest' ? [run.set, run.rep + 1] : run.phase === 'setrest' ? [run.set + 1, 1] : [run.set, run.rep];
+  $('runInfo').textContent = done ? '' : `${HANDS[run.hand]} · ${run.phase === 'work' ? '' : 'prossima: '}serie ${next[0]} di ${c.sets}, ripetizione ${next[1]} di ${c.reps}`;
+  $('runTime').hidden = $('runForce').hidden = $('runBand').hidden = done;
+  $('runConnect').hidden = !run.paused || connected;
+  $('runTare').hidden = !run.paused || !connected;
+  $('runStop').hidden = !run.paused;
+  $('runPause').hidden = run.paused && !connected;
+  $('runPause').textContent = done ? 'Chiudi' : run.paused ? 'Riprendi' : 'Pausa';
+}
+function drawRun() {
+  if (!run || run.phase === 'done') return;
+  const left = run.paused ? run.left : run.end - performance.now(), c = run.cfg;
+  $('runTime').textContent = Math.max(0, Math.ceil(left / 1000));
+  const live = connected && samples.length && performance.now() - lastFrameAt < 1500;
+  const kg = live ? samples[samples.length - 1].raw - offset : null;
+  $('runForce').textContent = kg === null ? '– kg' : fmt(kg) + ' kg';
+  const target = c.lo !== null && c.hi !== null ? `${show(c.lo)}–${show(c.hi)} kg` : c.lo !== null ? `almeno ${show(c.lo)} kg` : c.hi !== null ? `al massimo ${show(c.hi)} kg` : '';
+  $('runBand').textContent = !target ? '' : run.phase !== 'work' || run.paused || kg === null ? 'Fascia: ' + target
+    : c.lo !== null && kg < c.lo ? '▲ Tira di più' : c.hi !== null && kg > c.hi ? '▼ Tira di meno' : '✓ In fascia';
+}
+
+// ---------- Storico ----------
+function renderHistory() {
+  const box = $('sessions'); box.textContent = '';
+  const list = [...db.sessions].sort((a, b) => b.date.localeCompare(a.date));
+  if (!list.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Ancora nessuna sessione. Fai un massimale o un allenamento e lo trovi qui.'; box.append(p); }
+  for (const s of list) {
+    const d = document.createElement('details'); d.className = 'sess';
+    const sum = document.createElement('summary'), small = document.createElement('small');
+    const when = new Date(s.date).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    sum.append(`${s.type === 'max' ? 'Massimale' : 'Sospensioni'} · ${when}`, small);
+    d.append(sum);
+    if (s.type === 'max') {
+      const l = best(s, 'S'), r = best(s, 'D');
+      small.textContent = `Sinistra ${show(l)} kg · Destra ${show(r)} kg`;
+      const p = document.createElement('p');
+      p.textContent = ['S', 'D'].map(h => `${HANDS[h]}: ${s.rows.filter(x => x.hand === h).map(x => show(x.peak)).join(' · ') || '–'}`).join('. ') + '. '
+        + (l !== null && r !== null ? diffText(l, r) : '') + (s.bw ? ` Peso corporeo ${show(s.bw)} kg.` : '');
+      d.append(p);
+    } else {
+      const c = s.cfg;
+      small.textContent = `${HANDS[s.rows[0].hand]} · ${s.rows.length} di ${c.reps * c.sets} ripetizioni · media ${show(avgOf(s.rows.map(r => r.avg)))} kg`;
+      const p = document.createElement('p');
+      p.textContent = `${c.work} s lavoro, ${c.rest} s pausa, ${c.sets} × ${c.reps}, recupero ${c.setRest} s.` + (c.lo !== null || c.hi !== null ? ` Fascia ${show(c.lo)}–${show(c.hi)} kg.` : '');
+      d.append(p, timerTable(s));
+    }
+    const del = document.createElement('button'); del.textContent = 'Elimina';
+    del.onclick = () => {
+      if (!del.dataset.sure) {
+        del.dataset.sure = 1; del.textContent = 'Conferma: elimina per sempre';
+        setTimeout(() => { delete del.dataset.sure; del.textContent = 'Elimina'; }, 4000);
+        return;
+      }
+      db.sessions = db.sessions.filter(x => x !== s);
+      if (maxSession === s) maxSession = null;
+      persist(); renderHistory();
+    };
+    d.append(del); box.append(d);
+  }
+  drawProgress();
+}
+function drawProgress() {
+  const list = db.sessions.filter(s => s.type === 'max').sort((a, b) => a.date.localeCompare(b.date));
+  $('progCard').hidden = !list.length;
+  const c = $('prog'), w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (!w) return;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.font = '12px system-ui';
+  const max = Math.max(10, Math.ceil(Math.max(...list.flatMap(s => s.rows.map(r => r.peak))) / 10) * 10);
+  const y = v => 12 + (max - v) / max * (h - 38);
+  const t0 = Date.parse(list[0].date), t1 = Date.parse(list[list.length - 1].date);
+  const x = s => t1 === t0 ? (w + 34) / 2 : 40 + (Date.parse(s.date) - t0) / (t1 - t0) * (w - 48);
+  g.fillStyle = css.getPropertyValue('--mute'); g.strokeStyle = css.getPropertyValue('--line');
+  for (const v of [0, max / 2, max]) { g.beginPath(); g.moveTo(32, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText(v, 0, y(v) + 4); }
+  const day = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  if (day(t0) === day(t1)) { g.textAlign = 'center'; g.fillText(day(t0), (w + 34) / 2, h - 4); }
+  else { g.fillText(day(t0), 32, h - 4); g.textAlign = 'right'; g.fillText(day(t1), w, h - 4); }
+  for (const [hand, color] of [['S', '--s'], ['D', '--d']]) {
+    const pts = list.map(s => [x(s), best(s, hand)]).filter(p => p[1] !== null);
+    g.strokeStyle = g.fillStyle = css.getPropertyValue(color); g.lineWidth = 2;
+    g.beginPath(); pts.forEach(p => g.lineTo(p[0], y(p[1]))); g.stroke();
+    for (const p of pts) { g.beginPath(); g.arc(p[0], y(p[1]), 4, 0, 7); g.fill(); }
+  }
+}
+addEventListener('resize', () => { if (tab === 'hist') drawProgress(); });
+
+// ---------- Backup CSV (formato leggibile da Excel italiano) ----------
+const COLS = ['id', 'data', 'tipo', 'mano', 'serie', 'ripetizione', 'picco_kg', 'media_kg', 'in_fascia_pct', 'peso_corporeo_kg', 'lavoro_s', 'pausa_s', 'ripetizioni_previste', 'serie_previste', 'recupero_s', 'fascia_min_kg', 'fascia_max_kg'];
+function toCSV() {
+  const lines = [COLS.join(';')];
+  for (const s of db.sessions) for (const r of s.rows) {
+    const c = s.cfg || {};
+    lines.push([s.id, s.date, s.type, r.hand, r.set, r.rep, r.peak, r.avg, r.band, s.bw, c.work, c.rest, c.reps, c.sets, c.setRest, c.lo, c.hi]
+      .map(v => v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : v).join(';'));
+  }
+  return '\ufeff' + lines.join('\r\n') + '\r\n';
+}
+function importCSV(text) {
+  const lines = text.replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length || lines[0].trim() !== COLS.join(';')) throw Error("Non è un backup di quest'app: l'intestazione non corrisponde.");
+  const known = new Set(db.sessions.map(s => s.id)), found = new Map(), skipped = new Set();
+  lines.slice(1).forEach((line, i) => {
+    const v = line.split(';').map(x => x.trim()), bad = () => { throw Error(`Riga ${i + 2} non valida: non ho importato nulla.`); };
+    if (v.length !== COLS.length || !v[0] || isNaN(Date.parse(v[1])) || !['max', 'timer'].includes(v[2]) || !HANDS[v[3]]) bad();
+    const n = v.slice(4).map(x => { if (x === '') return null; const k = num(x); if (k === null) bad(); return k; });
+    if (n[0] === null || n[1] === null || n[2] === null) bad();
+    if (v[2] === 'timer' && (n[3] === null || n.slice(6, 11).includes(null))) bad();
+    if (known.has(v[0])) { skipped.add(v[0]); return; }
+    if (!found.has(v[0])) found.set(v[0], { id: v[0], date: v[1], type: v[2], bw: n[5],
+      cfg: v[2] === 'timer' ? { work: n[6], rest: n[7], reps: n[8], sets: n[9], setRest: n[10], lo: n[11], hi: n[12] } : null, rows: [] });
+    found.get(v[0]).rows.push({ hand: v[3], set: n[0], rep: n[1], peak: n[2], avg: n[3], band: n[4] });
+  });
+  db.sessions.push(...found.values());
+  const ok = persist(); renderHistory();
+  return `Importate ${found.size} sessioni` + (skipped.size ? `, ${skipped.size} già presenti` : '') + '.' + (ok ? '' : ' Attenzione: non sono riuscito a salvarle.');
+}
+const hMsg = text => { $('hMsg').textContent = text; };
+$('exp').onclick = async () => {
+  if (!db.sessions.length) { hMsg('Non c\'è ancora nulla da esportare.'); return; }
+  const now = new Date(), name = `cts300-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}.csv`;
+  const file = new File([toCSV()], name, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); hMsg('Backup condiviso.'); return; }
+    catch (e) { if (e.name === 'AbortError') { hMsg('Esportazione annullata.'); return; } }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  hMsg('Se il file non è comparso, usa "Copia testo" e incollalo in una nota.');
+};
+$('expCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(toCSV()); hMsg('Copiato: incollalo in una nota o in un messaggio a te stesso.'); }
+  catch (e) { $('impText').value = toCSV(); $('impText').closest('details').open = true; $('impText').select(); hMsg('Copia automatica non riuscita: copia il testo dal riquadro.'); }
+};
+$('impFile').onchange = async () => {
+  const f = $('impFile').files[0]; if (!f) return;
+  try { hMsg(importCSV(await f.text())); } catch (e) { hMsg(e.message); }
+  $('impFile').value = '';
+};
+$('impGo').onclick = () => { try { hMsg(importCSV($('impText').value)); $('impText').value = ''; } catch (e) { hMsg(e.message); } };
+
+renderMax();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
 draw();
 if (!navigator.bluetooth) status('Questo browser non supporta Web Bluetooth. Su iPhone apri la pagina con Bluefy.', true);
 </script>
