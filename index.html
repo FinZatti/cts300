@@ -73,7 +73,7 @@
 </head>
 <body>
 <main>
-  <h1>Dinamometro CTS-300 <span class="ver">v0.3</span></h1>
+  <h1>Dinamometro CTS-300 <span class="ver">v0.4</span></h1>
   <p id="status" role="status">Accendi il dinamometro e premi Collega.</p>
   <button id="connect" class="main">Collega</button>
 
@@ -187,6 +187,7 @@
       <p class="msg" id="hMsg" role="status"></p>
     </section>
   </div>
+  <p id="offline" class="hint"></p>
 </main>
 
 <div id="run" role="dialog" aria-modal="true" aria-label="Allenamento in corso" hidden>
@@ -829,6 +830,22 @@ $('impFile').onchange = async () => {
 $('impGo').onclick = () => { try { hMsg(importCSV($('impText').value)); $('impText').value = ''; } catch (e) { hMsg(e.message); } };
 
 renderMax();
+// ---------- Uso senza internet ----------
+(async () => {
+  const say = text => { $('offline').textContent = 'Senza internet: ' + text; };
+  if (location.protocol === 'capacitor:') { say("funziona, l'app è installata."); return; }
+  if (!navigator.serviceWorker || !window.caches) { say('non disponibile in questo browser.'); return; }
+  const ready = async () => !!navigator.serviceWorker.controller && !!await caches.match(new URL('./', location).href);
+  const done = 'pronta, copia salvata su questo telefono.';
+  let had = false;
+  try {
+    had = await ready();
+    say(had ? done : 'preparo la copia…');
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    await navigator.serviceWorker.ready;
+    say(await caches.match(new URL('./', location).href) ? done : 'copia non salvata.');
+  } catch (e) { if (!had) say('copia non riuscita.'); log('Copia offline: ' + e.message); }
+})();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 draw();
