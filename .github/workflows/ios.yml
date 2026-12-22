@@ -1,0 +1,54 @@
+name: App iPhone
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Crea il progetto iOS
+        run: |
+          npx cap add ios
+          PLIST=ios/App/App/Info.plist
+          set_key() { /usr/libexec/PlistBuddy -c "Delete :$1" "$PLIST" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$PLIST"; }
+          set_key NSBluetoothAlwaysUsageDescription string "Serve per collegarsi al dinamometro e leggere la forza."
+          set_key CFBundleShortVersionString string "$(node -p "require('./package.json').version")"
+          set_key CFBundleVersion string "$GITHUB_RUN_NUMBER"
+          set_key CFBundleDevelopmentRegion string it
+          set_key UISupportedInterfaceOrientations array ""
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
+          ICONS=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          ls "$ICONS"
+          for f in "$ICONS"/*.png; do cp native/icon.png "$f"; done
+      - name: Compila senza firma
+        run: |
+          xcodebuild -version
+          if [ -d ios/App/App.xcworkspace ]; then TARGET="-workspace ios/App/App.xcworkspace"; else TARGET="-project ios/App/App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Release -sdk iphoneos -destination generic/platform=iOS \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Crea e controlla il file IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/App.app
+          test -f "$APP/public/native.js" && test -f "$APP/public/app.js"
+          lipo -archs "$APP/App" | grep arm64
+          for k in CFBundleIdentifier CFBundleShortVersionString MinimumOSVersion NSBluetoothAlwaysUsageDescription; do
+            echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist")"
+          done
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry CTS-300.ipa Payload
+          ls -lh CTS-300.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CTS-300-iPhone
+          path: CTS-300.ipa
+          if-no-files-found: error
