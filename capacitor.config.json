@@ -1,0 +1,15 @@
+{
+  "appId": "com.finzatti.cts300",
+  "appName": "CTS-300",
+  "webDir": "www",
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Cerco il dinamometro…",
+        "cancel": "Annulla",
+        "availableDevices": "Scegli il dinamometro",
+        "noDeviceFound": "Nessun dinamometro trovato"
+      }
+    }
+  }
+}
