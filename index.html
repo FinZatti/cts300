@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTS-300 – prova</title>
+<style>
+  :root { --bg:#f4f5f3; --card:#fff; --ink:#17201b; --mute:#5d6a62; --line:#d9ded9; --acc:#0b6b4b; --on:#fff; --err:#a52a1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111613; --card:#1a211d; --ink:#edf2ee; --mute:#9aa89f; --line:#2e3832; --acc:#4fc795; --on:#0c1510; --err:#ff9a8a; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,sans-serif; }
+  main { max-width:560px; margin:auto; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); display:grid; gap:12px; }
+  main > * { min-width:0; }
+  h1 { font-size:18px; margin:0; }
+  #status { color:var(--mute); margin:0; min-height:1.4em; }
+  #status.err { color:var(--err); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .force { text-align:center; font-variant-numeric:tabular-nums; }
+  #force { font-size:clamp(64px,24vw,120px); font-weight:700; line-height:1; }
+  .unit { color:var(--mute); font-size:20px; }
+  dl { display:grid; grid-template-columns:repeat(3,1fr); margin:16px 0 0; gap:8px; }
+  dt { color:var(--mute); font-size:14px; }
+  dd { margin:0; font-size:20px; font-weight:600; }
+  canvas { display:block; width:100%; height:180px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  button { font:inherit; font-weight:600; min-height:48px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 12px; cursor:pointer; }
+  button.main { background:var(--acc); color:var(--on); border-color:var(--acc); }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, summary:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
+  summary { cursor:pointer; min-height:32px; }
+  details p { color:var(--mute); }
+  pre { font-size:12px; max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dinamometro CTS-300</h1>
+  <p id="status" role="status">Accendi il dinamometro e premi Collega.</p>
+  <button id="connect" class="main">Collega</button>
+
+  <section class="card force">
+    <div><span id="force">–</span> <span class="unit">kg</span></div>
+    <dl>
+      <div><dt>Picco</dt><dd id="peak">–</dd></div>
+      <div><dt>Letture/s</dt><dd id="rate">–</dd></div>
+      <div><dt>Batteria</dt><dd id="battery">–</dd></div>
+    </dl>
+  </section>
+
+  <section class="card"><canvas id="chart" role="img" aria-label="Forza negli ultimi 10 secondi"></canvas></section>
+
+  <div class="row">
+    <button id="tare" disabled>Tara</button>
+    <button id="reset" disabled>Azzera picco</button>
+  </div>
+
+  <details class="card">
+    <summary>Problemi di collegamento</summary>
+    <p>Se il dinamometro non compare nell'elenco, cercalo tra tutti i dispositivi Bluetooth.</p>
+    <button id="connectAll">Mostra tutti i dispositivi</button>
+    <p>Se qualcosa non va, copia questo registro e mandamelo.</p>
+    <button id="copy">Copia registro</button>
+    <pre id="log"></pre>
+  </details>
+</main>
+
+<script>
+// Protocollo ricavato da hangtime-grip-connect (BSD-2-Clause, © Stevie-Ray Hartog):
+// https://github.com/Stevie-Ray/hangtime-grip-connect
+const SERVICE = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const NOTIFY  = '0000ffe1-0000-1000-8000-00805f9b34fb';
+const WRITE   = '0000ffe2-0000-1000-8000-00805f9b34fb';
+const OP = { START: 0xaa, STOP: 0xab, BATTERY: 0xc4 };
+// Codici che possono tornare come eco di 6 byte.
+const OPCODES = new Set([0x81,0x82,0x83,0x84,0x85,0x86,0xa1,0xa2,0xa4,0xa6,0xa7,0xa9,0xaa,0xab,
+                         0xc0,0xc1,0xc3,0xc4,0xc5,0xc6,0xc7,0xca,0xd1,0xd2,0xd3,0xd4]);
+const WINDOW_MS = 10000;
+
+const $ = id => document.getElementById(id);
+const fmt = kg => (Math.abs(kg) < 0.05 ? 0 : kg).toFixed(1).replace('.', ',');
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let device = null, tx = null, buffer = [], samples = [], offset = 0, peak = null;
+let lastFrameAt = 0, rawLogged = 0, connected = false, wakeLock = null;
+const logLines = [];
+
+function log(text) {
+  logLines.push(new Date().toLocaleTimeString('it-IT') + '  ' + text);
+  if (logLines.length > 200) logLines.shift();
+  $('log').textContent = logLines.join('\n');
+}
+function status(text, isError = false) {
+  $('status').textContent = text;
+  $('status').className = isError ? 'err' : '';
+  log(text);
+}
+
+function command(opcode) {
+  const f = [0x05, opcode, 0, 0, 0];
+  return new Uint8Array([...f, f.reduce((a, b) => a + b) & 0xff]);
+}
+async function send(opcode) {
+  const data = command(opcode);
+  log('TX ' + hex(data));
+  if (tx.properties.write && tx.writeValueWithResponse) return tx.writeValueWithResponse(data);
+  if (tx.properties.writeWithoutResponse && tx.writeValueWithoutResponse) return tx.writeValueWithoutResponse(data);
+  return tx.writeValue(data);
+}
+
+const validFrame = n => buffer.length >= n &&
+  (buffer.slice(0, n - 1).reduce((a, b) => a + b) & 0xff) === buffer[n - 1];
+
+// Le notifiche possono spezzare o unire i pacchetti: si accumula e si estrae un frame valido alla volta.
+function receive(event) {
+  const v = event.target.value;
+  const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  if (rawLogged < 40) { rawLogged++; log('RX ' + hex(bytes)); }
+  buffer.push(...bytes);
+  while (buffer.length >= 6) {
+    if (buffer[0] !== 0x05) { buffer.shift(); continue; }
+    if (OPCODES.has(buffer[1]) && validFrame(6)) { buffer.splice(0, 6); continue; }
+    if (buffer.length < 7) return;
+    if (validFrame(7)) handleFrame(buffer.splice(0, 7));
+    else buffer.shift();
+  }
+}
+
+function handleFrame(f) {
+  if (f[1] === 0x80) {
+    if (f[2] === OP.BATTERY) $('battery').textContent = (((f[4] << 8) | f[5]) / 100).toFixed(2).replace('.', ',') + ' V';
+    return;
+  }
+  if (OPCODES.has(f[1])) return;
+  const magnitude = (f[2] * 0x1000000 + f[3] * 0x10000 + f[4] * 0x100 + f[5]) / 100;
+  const raw = f[1] & 0x10 ? -magnitude : magnitude;
+  const now = performance.now();
+  if (!lastFrameAt) status('Collegato: ricevo i dati.');
+  lastFrameAt = now;
+  samples.push({ t: now, raw });
+  while (samples[0].t < now - WINDOW_MS) samples.shift();
+  const kg = raw - offset;
+  peak = peak === null ? kg : Math.max(peak, kg);
+}
+
+async function connect(all) {
+  if (!navigator.bluetooth) {
+    status('Questo browser non supporta Web Bluetooth. Su iPhone apri la pagina con Bluefy.', true);
+    return;
+  }
+  $('connect').disabled = $('connectAll').disabled = true;
+  try {
+    status('Scegli il dinamometro…');
+    const picked = await navigator.bluetooth.requestDevice(all
+      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+      : { filters: [{ name: 'CTS-300' }, { namePrefix: 'CTS' }], optionalServices: [SERVICE] });
+    if (device) device.removeEventListener('gattserverdisconnected', onDisconnect);
+    device = picked;
+    device.addEventListener('gattserverdisconnected', onDisconnect);
+    status('Collegamento a ' + (device.name || 'dispositivo senza nome') + '…');
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    const rx = await service.getCharacteristic(NOTIFY);
+    tx = await service.getCharacteristic(WRITE);
+    buffer = []; samples = []; offset = 0; peak = null; lastFrameAt = 0; rawLogged = 0;
+    rx.addEventListener('characteristicvaluechanged', receive);
+    await rx.startNotifications();
+    connected = true;
+    await send(OP.BATTERY);
+    await sleep(300);
+    await send(OP.START);
+    if (!lastFrameAt) status('Collegato: aspetto i dati…');
+    $('connect').textContent = 'Scollega';
+    $('tare').disabled = $('reset').disabled = false;
+    keepAwake();
+    setTimeout(() => {
+      if (connected && !lastFrameAt) status('Collegato, ma non arrivano letture. Copia il registro qui sotto.', true);
+    }, 3000);
+  } catch (e) {
+    if (e.name === 'NotFoundError') status('Nessun dispositivo scelto.');
+    else status('Errore: ' + (e.message || e), true);
+    const hadLink = device && device.gatt.connected;
+    if (hadLink) device.gatt.disconnect();
+    cleanup();
+  } finally {
+    $('connect').disabled = $('connectAll').disabled = false;
+  }
+}
+
+async function disconnect() {
+  $('connect').disabled = true;
+  try { await send(OP.STOP); await sleep(200); } catch (e) { log('Stop non riuscito: ' + e.message); }
+  device.gatt.disconnect();
+  onDisconnect();
+  $('connect').disabled = false;
+}
+function onDisconnect() {
+  if (!connected) return;
+  cleanup();
+  status('Scollegato.');
+}
+function cleanup() {
+  connected = false; tx = null;
+  $('connect').textContent = 'Collega';
+  $('tare').disabled = $('reset').disabled = true;
+  $('force').textContent = $('rate').textContent = $('battery').textContent = '–';
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+async function keepAwake() {
+  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); }
+  catch (e) { log('Schermo sempre acceso non disponibile.'); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (connected && document.visibilityState === 'visible') keepAwake();
+});
+
+// Tara nell'app: media dell'ultimo mezzo secondo. Non modifica le impostazioni del dinamometro.
+$('tare').onclick = () => {
+  const recent = samples.filter(s => s.t > performance.now() - 500);
+  if (!recent.length) { status('Nessuna lettura recente: tara non eseguita.', true); return; }
+  offset = recent.reduce((a, s) => a + s.raw, 0) / recent.length;
+  peak = null;
+  status('Tara eseguita.');
+};
+$('reset').onclick = () => { peak = null; };
+$('connect').onclick = () => connected ? disconnect() : connect(false);
+$('connectAll').onclick = async () => { if (connected) await disconnect(); connect(true); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(logLines.join('\n')); $('copy').textContent = 'Copiato'; }
+  catch (e) { $('copy').textContent = 'Seleziona e copia il testo qui sotto'; }
+  setTimeout(() => { $('copy').textContent = 'Copia registro'; }, 2000);
+};
+
+function draw() {
+  const now = performance.now();
+  if (connected) {
+    const fresh = now - lastFrameAt < 1500;
+    $('force').textContent = lastFrameAt && fresh ? fmt(samples[samples.length - 1].raw - offset) : '–';
+    $('peak').textContent = peak === null ? '–' : fmt(peak);
+    $('rate').textContent = samples.filter(s => s.t > now - 1000).length;
+  }
+  const c = $('chart'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const values = samples.map(s => s.raw - offset);
+  const max = Math.max(10, Math.ceil(Math.max(0, ...values) / 10) * 10);
+  const min = Math.min(0, Math.floor(Math.min(0, ...values.map(v => v < -0.5 ? v : 0)) / 10) * 10);
+  const y = v => 14 + (max - v) / (max - min) * (h - 20);
+  g.font = '12px system-ui'; g.lineWidth = 1;
+  for (const v of new Set([max, max / 2, 0, min])) {
+    g.strokeStyle = css.getPropertyValue('--line'); g.fillStyle = css.getPropertyValue('--mute');
+    g.beginPath(); g.moveTo(32, y(v)); g.lineTo(w, y(v)); g.stroke();
+    g.fillText(v, 0, y(v) + 4);
+  }
+  g.strokeStyle = css.getPropertyValue('--acc'); g.lineWidth = 2; g.lineJoin = 'round';
+  const end = connected ? now : (samples.length ? samples[samples.length - 1].t : now);
+  g.beginPath();
+  samples.forEach((s, i) => {
+    const x = 32 + (1 - (end - s.t) / WINDOW_MS) * (w - 32);
+    if (x >= 32) g.lineTo(x, y(values[i]));
+  });
+  g.stroke();
+  requestAnimationFrame(draw);
+}
+draw();
+if (!navigator.bluetooth) status('Questo browser non supporta Web Bluetooth. Su iPhone apri la pagina con Bluefy.', true);
+</script>
+</body>
+</html>
